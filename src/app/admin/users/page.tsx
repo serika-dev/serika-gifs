@@ -29,7 +29,6 @@ import {
   Users, 
   MoreVertical,
   Shield,
-  ShieldOff,
   Trash2,
   Image as ImageIcon,
   Heart,
@@ -78,7 +77,6 @@ export default function AdminUsersPage() {
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [isUpdating, setIsUpdating] = useState<string | null>(null)
 
   const loadUsers = async (page = 1, search = '') => {
     setIsLoading(true)
@@ -119,31 +117,6 @@ export default function AdminUsersPage() {
 
   const handlePageChange = (newPage: number) => {
     loadUsers(newPage, searchQuery)
-  }
-
-  const handleToggleAdmin = async (user: User) => {
-    setIsUpdating(user.id)
-    try {
-      const response = await fetch(`/api/admin/users/${user.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isAdmin: !user.isAdmin }),
-      })
-
-      const data = await response.json()
-
-      if (data.error) {
-        toast.error(data.error)
-        return
-      }
-
-      toast.success(user.isAdmin ? 'Admin privileges revoked' : 'Admin privileges granted')
-      loadUsers(pagination.page, searchQuery)
-    } catch {
-      toast.error('Failed to update user')
-    } finally {
-      setIsUpdating(null)
-    }
   }
 
   const handleDeleteUser = async () => {
@@ -193,6 +166,17 @@ export default function AdminUsersPage() {
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
               {pagination.total} registered users
+            </p>
+            <p className="text-sm text-muted-foreground mt-1">
+              Staff are managed on serika.moe —{' '}
+              <a
+                href="https://serika.moe/admin/staff"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline"
+              >
+                https://serika.moe/admin/staff
+              </a>
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -308,11 +292,7 @@ export default function AdminUsersPage() {
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                          {isUpdating === user.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <MoreVertical className="h-4 w-4" />
-                          )}
+                          <MoreVertical className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
@@ -321,20 +301,6 @@ export default function AdminUsersPage() {
                             <ExternalLink className="h-4 w-4 mr-2" />
                             View Profile
                           </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => handleToggleAdmin(user)}>
-                          {user.isAdmin ? (
-                            <>
-                              <ShieldOff className="h-4 w-4 mr-2" />
-                              Remove Admin
-                            </>
-                          ) : (
-                            <>
-                              <Shield className="h-4 w-4 mr-2" />
-                              Make Admin
-                            </>
-                          )}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem

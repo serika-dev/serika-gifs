@@ -51,6 +51,10 @@ B2_ENDPOINT=s3.region.backblazeb2.com
 AUTH_INTERNAL_KEY=your_internal_key
 ACCOUNTS_URL=https://accounts.serika.dev
 
+# Staff: admins come from serika.moe (Admin → Staff, product `gifs`)
+SERIKA_STAFF_KEY=your_staff_directory_key
+# SERIKA_STAFF_URL=https://serika.moe/api/internal/staff/gifs
+
 # External APIs (optional, for admin imports)
 TENOR_API_KEY=your_tenor_key
 GIPHY_API_KEY=your_giphy_key

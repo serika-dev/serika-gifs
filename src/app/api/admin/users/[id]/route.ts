@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/session'
+import { STAFF_ADMIN_URL, STAFF_MANAGED_MESSAGE } from '@/lib/staff'
 
 export async function PATCH(
   request: NextRequest,
@@ -12,30 +13,15 @@ export async function PATCH(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { id } = await params
-    const body = await request.json()
+    await params
+    const body = await request.json().catch(() => ({}))
 
-    // Prevent admin from removing their own admin status
-    if (body.isAdmin === false && session.id === id) {
-      return NextResponse.json(
-        { error: 'You cannot remove your own admin privileges' },
-        { status: 400 }
-      )
+    // Admins are managed on serika.moe (Admin → Staff), not here.
+    if (body && 'isAdmin' in body) {
+      return NextResponse.json({ error: STAFF_MANAGED_MESSAGE, manageUrl: STAFF_ADMIN_URL }, { status: 403 })
     }
 
-    const user = await prisma.user.update({
-      where: { id },
-      data: {
-        isAdmin: body.isAdmin,
-      },
-      select: {
-        id: true,
-        username: true,
-        isAdmin: true,
-      },
-    })
-
-    return NextResponse.json({ user })
+    return NextResponse.json({ error: 'Nothing to update' }, { status: 400 })
   } catch (error) {
     console.error('Error updating user:', error)
     return NextResponse.json(

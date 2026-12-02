@@ -26,11 +26,8 @@ export async function GET() {
       orderBy: { createdAt: 'desc' },
     })
 
-    // Check if user is admin (admin keys are always effectively TIER_5)
-    const user = await prisma.user.findUnique({
-      where: { id: session.id },
-      select: { isAdmin: true },
-    })
+    // Admin keys are always effectively TIER_5 (session.isAdmin comes from the staff directory)
+    const user = { isAdmin: session.isAdmin }
 
     const keysWithEffectiveTier = keys.map(key => ({
       ...key,
@@ -72,11 +69,8 @@ export async function POST(request: Request) {
       },
     })
 
-    // Check if user is admin
-    const user = await prisma.user.findUnique({
-      where: { id: session.id },
-      select: { isAdmin: true },
-    })
+    // session.isAdmin comes from the serika.moe staff directory
+    const user = { isAdmin: session.isAdmin }
 
     return NextResponse.json({
       success: true,

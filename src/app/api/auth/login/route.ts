@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { login } from '@/lib/accounts'
 import { cookies } from 'next/headers'
 import prisma from '@/lib/prisma'
+import { resolveAdmin } from '@/lib/staff'
 
 export async function POST(request: NextRequest) {
   try {
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
         username: user.username,
         email: user.email,
         avatar: user.avatar,
-        isAdmin: user.isAdmin,
+        isAdmin: await resolveAdmin(user),
       },
     })
   } catch (error) {

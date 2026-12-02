@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from './prisma'
 import { ApiKeyTier } from '@prisma/client'
+import { isAdminAccount } from './staff'
 
 // In-memory rate limit store (resets on server restart)
 // For production, use Redis or a database
@@ -53,7 +54,7 @@ async function validateApiKey(apiKey: string): Promise<{ userId: string; tier: A
         userId: true, 
         tier: true,
         user: {
-          select: { isAdmin: true }
+          select: { id: true, accountId: true, isAdmin: true }
         }
       },
     })
@@ -64,9 +65,10 @@ async function validateApiKey(apiKey: string): Promise<{ userId: string; tier: A
         where: { id: key.id },
         data: { lastUsedAt: new Date() },
       })
-      // Admin keys are always TIER_5
-      const effectiveTier = key.user.isAdmin ? ApiKeyTier.TIER_5 : key.tier
-      return { userId: key.userId, tier: effectiveTier, isAdmin: key.user.isAdmin }
+      // Admin keys are always TIER_5 (admins come from the serika.moe staff directory)
+      const isAdmin = await isAdminAccount(key.user.accountId, key.user.isAdmin)
+      const effectiveTier = isAdmin ? ApiKeyTier.TIER_5 : key.tier
+      return { userId: key.userId, tier: effectiveTier, isAdmin }
     }
   } catch (error) {
     console.error('Error validating API key:', error)

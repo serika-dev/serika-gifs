@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { validateToken, type AccountUser } from './accounts'
 import prisma from './prisma'
+import { resolveAdmin } from './staff'
 
 export interface SessionUser {
   id: string
@@ -63,7 +64,8 @@ export async function getSession(): Promise<SessionUser | null> {
       username: user.username,
       email: user.email,
       avatar: user.avatar,
-      isAdmin: user.isAdmin,
+      // From the serika.moe staff directory (User.isAdmin only before it has loaded)
+      isAdmin: await resolveAdmin(user),
     }
   } catch (error) {
     console.error('Session error:', error)

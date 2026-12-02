@@ -15,10 +15,7 @@ export async function GET(request: NextRequest) {
     const all = searchParams.get('all') === 'true'
 
     // Admin can see all requests
-    const user = await prisma.user.findUnique({
-      where: { id: session.id },
-      select: { isAdmin: true },
-    })
+    const user = { isAdmin: session.isAdmin } // from the serika.moe staff directory
 
     const where: Record<string, unknown> = {}
     

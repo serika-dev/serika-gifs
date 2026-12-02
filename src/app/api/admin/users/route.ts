@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/session'
+import { adminAccounts, STAFF_ADMIN_URL } from '@/lib/staff'
 
 export async function GET(request: NextRequest) {
   try {
@@ -51,8 +52,12 @@ export async function GET(request: NextRequest) {
       prisma.user.count({ where }),
     ])
 
+    // Admin status as the serika.moe staff directory has it
+    const admins = await adminAccounts(users)
+
     return NextResponse.json({
-      users,
+      users: users.map((u) => ({ ...u, isAdmin: admins.get(u.accountId) ?? false })),
+      staffManagedAt: STAFF_ADMIN_URL,
       pagination: {
         page,
         limit,
