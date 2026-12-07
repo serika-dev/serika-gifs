@@ -24,6 +24,19 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Serika Accounts signs suspended accounts in but flags them; don't let them in here.
+    if (result.banned) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Your Serika account is suspended${result.banInfo?.reason ? `: ${result.banInfo.reason}` : ''}`,
+          code: 'ACCOUNT_SUSPENDED',
+          standingUrl: result.standing?.standingUrl || 'https://accounts.serika.dev/standing',
+        },
+        { status: 403 }
+      )
+    }
+
     // Find or create local user
     let user = await prisma.user.findUnique({
       where: { accountId: result.user.id },

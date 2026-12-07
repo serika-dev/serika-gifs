@@ -1,12 +1,15 @@
 import axios from 'axios'
 
 const ACCOUNTS_URL = process.env.ACCOUNTS_URL || 'https://accounts.serika.dev'
-const AUTH_INTERNAL_KEY = process.env.AUTH_INTERNAL_KEY!
+// Our own Serika Accounts service key (SERIKA_GIFS_SERVICE_KEY) when set, else the shared one.
+const AUTH_INTERNAL_KEY = process.env.SERIKA_GIFS_SERVICE_KEY || process.env.AUTH_INTERNAL_KEY!
+const PRODUCT_ID = 'serika-gifs'
 
 const accountsApi = axios.create({
   baseURL: ACCOUNTS_URL,
   headers: {
-    'X-Internal-Key': AUTH_INTERNAL_KEY,
+    'x-service-key': AUTH_INTERNAL_KEY,
+    'x-serika-product': PRODUCT_ID,
     'Content-Type': 'application/json',
   },
 })
@@ -26,6 +29,10 @@ export interface LoginResponse {
   token?: string
   refreshToken?: string
   error?: string
+  /** Suspended on all of Serika, or on Serika GIFs (account standing). */
+  banned?: boolean
+  banInfo?: { reason?: string; expiresAt?: string | null }
+  standing?: { standingUrl?: string }
 }
 
 export interface RegisterResponse {
@@ -40,6 +47,7 @@ export interface ValidateTokenResponse {
   valid: boolean
   user?: AccountUser
   error?: string
+  banned?: boolean
 }
 
 export async function login(email: string, password: string): Promise<LoginResponse> {
@@ -48,6 +56,7 @@ export async function login(email: string, password: string): Promise<LoginRespo
       email, 
       password,
       rememberMe: true, // Always remember for 30 days
+      productId: PRODUCT_ID,
     })
     return response.data
   } catch (error: any) {
@@ -81,24 +90,22 @@ export async function register(
 
 export async function validateToken(token: string): Promise<ValidateTokenResponse> {
   try {
-    // Use the /api/user/me endpoint which validates token and returns user
-    const response = await accountsApi.get('/api/user/me', {
-      headers: {
-        'X-Auth-Token': token,
-      },
-    })
-    
-    const userData = response.data
-    
+    // /internal/verify checks the session AND the account standing: it refuses a
+    // suspended account (globally, or on Serika GIFs). /api/user/me did neither.
+    const response = await accountsApi.post('/internal/verify', { token, checkBan: true, productId: PRODUCT_ID })
+    const data = response.data
+    if (!data?.valid || !data.user) {
+      return { valid: false, banned: !!data?.banned, error: data?.error || 'Token validation failed' }
+    }
     return {
       valid: true,
       user: {
-        id: userData.id,
-        username: userData.username,
-        email: userData.email,
-        avatar: userData.avatar,
-        banner: userData.banner,
-        createdAt: userData.joinDate,
+        id: data.user.id,
+        username: data.user.username,
+        email: data.user.email,
+        avatar: data.user.avatar,
+        banner: data.user.banner,
+        createdAt: data.user.joinDate,
       },
     }
   } catch (error: any) {
