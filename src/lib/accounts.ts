@@ -109,11 +109,33 @@ export async function validateToken(token: string): Promise<ValidateTokenRespons
       },
     }
   } catch (error: any) {
-    console.error('Token validation error:', error.response?.status, error.response?.data || error.message)
+    const status = error.response?.status
+    if (status === 401 || status === 403) {
+      // Accounts refused our service key (not the user's token): don't sign everyone out over
+      // a key mismatch. Fall back to the old check, which only needs the user's token.
+      console.error('Serika Accounts refused the service key on /internal/verify; falling back to /api/user/me. Check SERIKA_GIFS_SERVICE_KEY / AUTH_INTERNAL_KEY.')
+      return validateTokenWithoutStanding(token)
+    }
+    console.error('Token validation error:', status, error.response?.data || error.message)
     return {
       valid: false,
       error: error.response?.data?.error || 'Token validation failed',
     }
+  }
+}
+
+/** The pre-standing check: the session only, via the user's own token. */
+async function validateTokenWithoutStanding(token: string): Promise<ValidateTokenResponse> {
+  try {
+    const response = await axios.get(`${ACCOUNTS_URL}/api/user/me`, { headers: { 'X-Auth-Token': token } })
+    const u = response.data
+    if (u?.isBanned) return { valid: false, banned: true, error: 'Account suspended' }
+    return {
+      valid: true,
+      user: { id: u.id, username: u.username, email: u.email, avatar: u.avatar, banner: u.banner, createdAt: u.joinDate },
+    }
+  } catch (error: any) {
+    return { valid: false, error: error.response?.data?.error || 'Token validation failed' }
   }
 }
 
