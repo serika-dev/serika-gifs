@@ -29,6 +29,10 @@ export interface LoginResponse {
   token?: string
   refreshToken?: string
   error?: string
+  /** Accounts' error code, e.g. TWO_FACTOR_REQUIRED, TWO_FACTOR_INVALID, EMAIL_NOT_VERIFIED. */
+  code?: string
+  /** HTTP status accounts answered with, when it refused the login. */
+  status?: number
   /** Suspended on all of Serika, or on Serika GIFs (account standing). */
   banned?: boolean
   banInfo?: { reason?: string; expiresAt?: string | null }
@@ -50,20 +54,31 @@ export interface ValidateTokenResponse {
   banned?: boolean
 }
 
-export async function login(email: string, password: string): Promise<LoginResponse> {
+/**
+ * Sign in with Serika Accounts. `twoFactorCode` is a 6-digit authenticator code or a
+ * XXXX-XXXX backup code (accounts normalises spaces, dashes and case).
+ */
+export async function login(email: string, password: string, twoFactorCode?: string): Promise<LoginResponse> {
   try {
-    const response = await accountsApi.post('/api/auth/login', { 
-      email, 
+    const response = await accountsApi.post('/api/auth/login', {
+      email,
       password,
       rememberMe: true, // Always remember for 30 days
       productId: PRODUCT_ID,
+      ...(twoFactorCode ? { twoFactorCode } : {}),
     })
     return response.data
   } catch (error: any) {
-    console.error('Login error:', error.response?.data || error.message)
+    const data = error.response?.data
+    // A 2FA prompt is part of a normal sign-in, not an error worth logging
+    if (data?.code !== 'TWO_FACTOR_REQUIRED') {
+      console.error('Login error:', error.response?.status, data?.code || data?.error || error.message)
+    }
     return {
       success: false,
-      error: error.response?.data?.error || 'Login failed',
+      error: data?.error || 'Login failed',
+      code: typeof data?.code === 'string' ? data.code : undefined,
+      status: error.response?.status,
     }
   }
 }

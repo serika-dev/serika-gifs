@@ -17,7 +17,7 @@ interface AuthContextType {
   user: User | null
   isLoading: boolean
   isAuthenticated: boolean
-  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
+  login: (email: string, password: string, twoFactorCode?: string) => Promise<{ success: boolean; error?: string; code?: string }>
   register: (username: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>
   logout: () => Promise<void>
   refreshSession: () => Promise<void>
@@ -52,13 +52,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refreshSession])
 
   // Login
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, twoFactorCode?: string) => {
     try {
       const response = await fetch(API_ENDPOINTS.auth.login, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...(twoFactorCode ? { twoFactorCode } : {}) }),
       })
 
       const data = await response.json()
@@ -68,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { success: true }
       }
 
-      return { success: false, error: data.error || 'Login failed' }
+      return { success: false, error: data.error || 'Login failed', code: data.code as string | undefined }
     } catch {
       return { success: false, error: 'Something went wrong' }
     }

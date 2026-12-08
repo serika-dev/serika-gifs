@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Logo } from '@/components/ui/logo'
-import { Loader2 } from 'lucide-react'
+import { ArrowLeft, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/contexts/auth-context'
 
@@ -24,6 +24,10 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  // Two-factor step: shown when Serika Accounts asks for a code; email and password are kept
+  const [needs2fa, setNeeds2fa] = useState(false)
+  const [twoFactorCode, setTwoFactorCode] = useState('')
+  const [codeError, setCodeError] = useState('')
   const [bgImage, setBgImage] = useState<BgImageState | null>(null)
 
   useEffect(() => {
@@ -56,17 +60,30 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
+    setCodeError('')
 
-    const result = await login(email, password)
+    const result = await login(email, password, needs2fa ? twoFactorCode.trim() || undefined : undefined)
 
     if (result.success) {
       toast.success('Logged in successfully!')
       router.push('/')
+    } else if (result.code === 'TWO_FACTOR_REQUIRED') {
+      setNeeds2fa(true)
+      setTwoFactorCode('')
+    } else if (result.code === 'TWO_FACTOR_INVALID') {
+      setTwoFactorCode('')
+      setCodeError("That code didn't work. Enter the current code from your authenticator app, or a backup code.")
     } else {
       toast.error(result.error || 'Login failed')
     }
 
     setIsLoading(false)
+  }
+
+  const leave2fa = () => {
+    setNeeds2fa(false)
+    setTwoFactorCode('')
+    setCodeError('')
   }
 
   // Show nothing while checking auth
@@ -95,39 +112,75 @@ export default function LoginPage() {
           <div className="flex items-center justify-center mb-5">
             <Logo width={180} height={27} showLink={false} center={true} className="filter drop-shadow-[0_0_10px_rgba(139,92,246,0.25)]" />
           </div>
-          <CardTitle className="text-2xl font-bold tracking-tight text-white">Welcome back</CardTitle>
+          <CardTitle className="text-2xl font-bold tracking-tight text-white">
+            {needs2fa ? 'Two-factor authentication' : 'Welcome back'}
+          </CardTitle>
           <CardDescription className="text-sm text-slate-400">
-            Enter your credentials to access your account
+            {needs2fa
+              ? 'Enter the 6-digit code from your authenticator app, or one of your backup codes'
+              : 'Enter your credentials to access your account'}
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email" className="text-slate-300 text-xs font-semibold uppercase tracking-wider">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                disabled={isLoading}
-                className="bg-white/5 border-white/10 focus:border-violet-500 focus:ring-violet-500/20 text-white placeholder-slate-500"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password" className="text-slate-300 text-xs font-semibold uppercase tracking-wider">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={isLoading}
-                className="bg-white/5 border-white/10 focus:border-violet-500 focus:ring-violet-500/20 text-white placeholder-slate-500"
-              />
-            </div>
+            {needs2fa ? (
+              <div className="space-y-2">
+                <p className="text-sm text-slate-400">
+                  Signing in as <span className="font-medium text-white">{email}</span>
+                </p>
+                <Label htmlFor="twoFactorCode" className="text-slate-300 text-xs font-semibold uppercase tracking-wider">Authentication code</Label>
+                <Input
+                  id="twoFactorCode"
+                  type="text"
+                  autoComplete="one-time-code"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoFocus
+                  maxLength={20}
+                  placeholder="123456 or XXXX-XXXX"
+                  value={twoFactorCode}
+                  onChange={(e) => setTwoFactorCode(e.target.value)}
+                  required
+                  disabled={isLoading}
+                  aria-invalid={codeError ? true : undefined}
+                  aria-describedby={codeError ? 'twoFactorCode-error' : undefined}
+                  className="bg-white/5 border-white/10 focus:border-violet-500 focus:ring-violet-500/20 text-white placeholder-slate-500 tracking-[0.2em]"
+                />
+                {codeError && (
+                  <p id="twoFactorCode-error" role="alert" className="text-sm text-rose-400">{codeError}</p>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="email" className="text-slate-300 text-xs font-semibold uppercase tracking-wider">Email</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    disabled={isLoading}
+                    className="bg-white/5 border-white/10 focus:border-violet-500 focus:ring-violet-500/20 text-white placeholder-slate-500"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password" className="text-slate-300 text-xs font-semibold uppercase tracking-wider">Password</Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    disabled={isLoading}
+                    className="bg-white/5 border-white/10 focus:border-violet-500 focus:ring-violet-500/20 text-white placeholder-slate-500"
+                  />
+                </div>
+              </>
+            )}
           </CardContent>
           <CardFooter className="flex flex-col space-y-4 pt-4">
             <Button
@@ -140,10 +193,24 @@ export default function LoginPage() {
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Signing in...
                 </>
+              ) : needs2fa ? (
+                'Verify and sign in'
               ) : (
                 'Sign in'
               )}
             </Button>
+            {needs2fa && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={leave2fa}
+                disabled={isLoading}
+                className="w-full text-slate-400 hover:text-white hover:bg-white/5"
+              >
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back
+              </Button>
+            )}
             <p className="text-sm text-slate-400 text-center">
               Don&apos;t have an account?{' '}
               <Link href="/register" className="text-violet-400 hover:underline hover:text-violet-300 transition-colors font-medium">

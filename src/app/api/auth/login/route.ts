@@ -6,7 +6,8 @@ import { resolveAdmin } from '@/lib/staff'
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, password } = await request.json()
+    const { email, password, twoFactorCode } = await request.json()
+    const code = typeof twoFactorCode === 'string' && twoFactorCode.trim() ? twoFactorCode.trim() : undefined
 
     if (!email || !password) {
       return NextResponse.json(
@@ -15,12 +16,15 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const result = await login(email, password)
+    const result = await login(email, password, code)
 
     if (!result.success || !result.user || !result.token) {
+      // Hand accounts' code to the browser so it can ask for the 2FA code (TWO_FACTOR_REQUIRED),
+      // say the code was wrong (TWO_FACTOR_INVALID), or show EMAIL_NOT_VERIFIED etc.
+      const status = result.status && result.status >= 400 && result.status < 600 ? result.status : 401
       return NextResponse.json(
-        { success: false, error: result.error || 'Login failed' },
-        { status: 401 }
+        { success: false, error: result.error || 'Login failed', ...(result.code ? { code: result.code } : {}) },
+        { status }
       )
     }
 
